@@ -1,0 +1,13 @@
+{
+  "name": "tm-manager",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "TM 고객관리 시스템 (사내망용)",
+  "engines": { "node": ">=22.13.0" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "demo": "node --disable-warning=ExperimentalWarning server/demo.js",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
+  }
+}

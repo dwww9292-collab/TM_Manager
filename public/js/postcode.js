@@ -1,0 +1,3 @@
+const s = document.createElement('script'); s.src = 'https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
+s.onload = () => { const w = document.getElementById('w'); w.textContent = ''; const P = (window.kakao || window.daum).Postcode; new P({ width: '100%', height: '100%', oncomplete: d => { const ex = [d.bname && /[동로가]$/.test(d.bname) && d.bname, d.apartment === 'Y' && d.buildingName].filter(Boolean).join(', '); parent.postMessage({ zip: d.zonecode, addr: (d.userSelectedType === 'J' ? d.jibunAddress : d.roadAddress) + (ex && d.userSelectedType !== 'J' ? ` (${ex})` : '') }, location.origin); } }).embed(w); };
+s.onerror = () => { document.getElementById('m').textContent = '주소 검색 서비스에 연결하지 못했습니다. 창을 닫고 우편번호와 주소를 직접 입력하세요.'; }; document.head.append(s);
