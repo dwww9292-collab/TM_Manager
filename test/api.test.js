@@ -110,3 +110,9 @@ test('자동 백업과 되돌리기', async () => {
 });
 test('마지막 관리자 보호', async () => { const me = (await A('GET', '/api/boot')).d.me; assert.equal((await A('POST', '/api/users', { ...me, role: 'user' })).s, 400); });
 test('한국 시각으로 기록', () => { assert.equal(now(new Date('2026-12-31T15:30:00Z')), '2027-01-01 00:30:00'); });
+test('데이터베이스 주소 읽기', async () => {
+  const { parseUrl, pgDriver } = await import('../server/driver-pg.js'), u = pw => `postgresql://postgres.abc:${pw}@aws-0-ap-northeast-2.pooler.supabase.com:6543/postgres`;
+  assert.deepEqual(parseUrl(u('a@b:c/d#e%f?1')), { user: 'postgres.abc', password: 'a@b:c/d#e%f?1', host: 'aws-0-ap-northeast-2.pooler.supabase.com', port: 6543, database: 'postgres' });
+  assert.equal(parseUrl(u('[abcd1234]')).password, 'abcd1234', '대괄호를 남긴 경우'); assert.equal(parseUrl(u('a%40b')).password, 'a@b'); assert.equal(parseUrl('hello'), null);
+  for (const pw of ['[YOUR-PASSWORD]', 'YOUR-PASSWORD']) assert.throws(() => pgDriver(u(pw)), { code: 'TM_PLACEHOLDER' });
+});

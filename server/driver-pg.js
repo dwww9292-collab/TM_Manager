@@ -9,12 +9,13 @@ export function parseUrl(s) {
   const m = /^\s*["']?postgres(?:ql)?:\/\/([^:@/]+):(.*)@([^@/:?]+)(?::(\d+))?(?:\/([^?"']*))?(?:\?[^"']*)?["']?\s*$/.exec(s || '');
   if (!m) return null;
   let password = m[2]; if (/%[0-9a-f]{2}/i.test(password)) { try { password = decodeURIComponent(password); } catch { /* 원래 글자 그대로 */ } }
+  password = password.trim().replace(/^\[(.+)\]$/, '$1'); // [YOUR-PASSWORD] 에서 글자만 바꾸고 대괄호를 남긴 경우
   return { user: decodeURIComponent(m[1]), password, host: m[3], port: +(m[4] || 5432), database: m[5] || 'postgres' };
 }
 
 export function pgDriver(url) {
   const cfg = typeof url === 'string' ? parseUrl(url) : url; if (!cfg) throw Object.assign(new Error('DATABASE_URL 형식 오류'), { code: 'TM_URL' });
-  if (/^\[.*\]$/.test(cfg.password) || /YOUR-(DATABASE-)?PASSWORD/i.test(cfg.password)) throw Object.assign(new Error('비밀번호 자리 미입력'), { code: 'TM_PLACEHOLDER' });
+  if (/YOUR-(DATABASE-)?PASSWORD/i.test(cfg.password) || !cfg.password) throw Object.assign(new Error('비밀번호 자리 미입력'), { code: 'TM_PLACEHOLDER' });
   const local = /^(localhost|127\.0\.0\.1|::1)$/.test(cfg.host);
   const supabase = /\.supabase\.(com|co)$/.test(cfg.host); // 이름 대신 Supabase 전용 인증기관으로 확인 (Supabase 공식 도구와 같은 방식)
   const ssl = local ? false : supabase ? { ca: SUPABASE_CA, rejectUnauthorized: true, checkServerIdentity: () => undefined } : { rejectUnauthorized: true };
