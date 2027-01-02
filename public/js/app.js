@@ -4,7 +4,7 @@ import { S, loadBoot, notYet } from './state.js';
 import { customerPage } from './customer-list.js';
 import { receiptPane } from './customer-win.js';
 import { openReceipt, memoPad } from './receipt-win.js';
-import { userAdmin, codeAdmin, ctiSettings, backupPath, backupNow, changePw, importExcel } from './admin.js';
+import { userAdmin, codeAdmin, ctiSettings, backupPath, backupNow, changePw, importExcel, importBundle } from './admin.js';
 
 const app = document.getElementById('app');
 
@@ -23,7 +23,7 @@ async function login(state) {
 const MENU = [
   ['마이메뉴', 'book', []], ['기준정보관리', 'go', [['회사관리', null, 1], ['거래처관리', null, 1], ['물품관리', null, 1], ['프로젝트관리', null, 1]]], ['영업/구매자재/재고', 'go', [['영업판매', null, 1], ['구매관리', null, 1], ['세금계산서관리', null, 1], ['전자세금계산서', null, 1], ['수금결제관리', null, 1]]],
   ['고객관리', 'go', [['고객관리', () => go('cust')], ['명함관리'], ['고객관리작업용'], ['영업상담현황', () => go('recv')], ['고객관리리스트'], ['명함관리리스트'], ['고객관리현황', null, 1], ['유지보수관리', null, 1], ['기초정보등록', null, 1, [['코드관리', codeAdmin]]]]], ['그룹웨어', 'go', [['전자업무관리', null, 1], ['기초정보등록', null, 1]]],
-  ['시스템관리', 'go', [['사용자관리', userAdmin], ['백업경로지정', backupPath], ['데이타백업', backupNow], ['환경설정', null, 1, [['코드관리', codeAdmin], ['CTI환경설정', ctiSettings], ['비밀번호변경', changePw]]], ['데이터관리', null, 1], ['년이월마감', null, 1], ['SMS관리', null, 1]]], ['엑셀자료등록', 'go', [['고객 엑셀등록', () => importExcel('customers')], ['접수 엑셀등록', () => importExcel('receipts')], ['명함 엑셀등록', () => importExcel('contacts')]]],
+  ['시스템관리', 'go', [['사용자관리', userAdmin], ['백업경로지정', backupPath], ['데이타백업', backupNow], ['환경설정', null, 1, [['코드관리', codeAdmin], ['CTI환경설정', ctiSettings], ['비밀번호변경', changePw]]], ['데이터관리', null, 1], ['년이월마감', null, 1], ['SMS관리', null, 1]]], ['엑셀자료등록', 'go', [['고객 엑셀등록', () => importExcel('customers')], ['접수 엑셀등록', () => importExcel('receipts')], ['명함 엑셀등록', () => importExcel('contacts')], ['원본자료 불러오기', importBundle]]],
 ];
 let pages = {}, curPage = '', go = () => {};
 

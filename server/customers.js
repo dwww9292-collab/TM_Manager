@@ -166,3 +166,39 @@ export function importRows(db, kind, rows, user) {
   r.errors = r.errors.slice(0, 100);
   return r;
 }
+
+// 원본자료 묶음 불러오기: 고객 + 특이사항·제품·유지보수·이력 + 접수를 한 번에 넣습니다.
+// 다시 불러와도 중복되지 않고, 새 프로그램에서 고친 줄은 덮어쓰지 않습니다.
+const MOVED = '원본이관';
+const DETAIL = {
+  product_bases: { name: '제품기초정보', key: r => [r.cls, r.license_no, r.first_date], dates: ['first_date', 'free_end', 'paid_end'] },
+  product_orders: { name: '제품정보', key: r => [r.contract_date, r.license_no], dates: ['contract_date'] },
+  maintenances: { name: '유지보수', key: r => [r.product, r.contract_date, r.end_date], dates: ['contract_date', 'end_date'] },
+  histories: { name: '이력', key: r => [r.reg_date, r.writer, r.title], dates: ['reg_date'] },
+};
+export function importBundle(db, bundle, user) {
+  const customers = bundle?.customers, receipts = bundle?.receipts ?? [];
+  if (!Array.isArray(customers) || !Array.isArray(receipts)) throw Object.assign(new Error('원본자료 파일 형식이 아닙니다.'), { status: 400 });
+  const noCode = customers.findIndex(c => !c?.code || !c?.name);
+  if (noCode >= 0) throw Object.assign(new Error(`${noCode + 1}번째 고객에 고객번호나 거래처명이 없습니다.`), { status: 400 });
+  const t = now(), details = Object.fromEntries(Object.values(DETAIL).map(d => [d.name, { inserted: 0, updated: 0, kept: 0 }]));
+  return db.tx(() => {
+    const c = importRows(db, 'customers', customers.map(({ details: _, ...x }) => x), user);
+    if (c.errors.length) throw Object.assign(new Error('고객 자료에 오류가 있어 아무것도 넣지 않았습니다.\n' + c.errors.slice(0, 5).join('\n')), { status: 400 });
+    for (const cu of customers) {
+      const cid = db.one('SELECT id FROM customers WHERE code=?', String(cu.code)).id;
+      for (const [table, rows] of Object.entries(cu.details || {})) {
+        const d = DETAIL[table]; if (!d) throw Object.assign(new Error(`알 수 없는 자료입니다: ${table}`), { status: 400 });
+        const fix = r => { const o = { ...r }; for (const k of d.dates) if (k in o) o[k] = normDate(o[k]); return o; }, id = r => d.key(r).map(v => String(v ?? '').trim()).join('\u0001');
+        const have = new Map(); for (const r of db.list(table, 'customer_id=? ORDER BY id', cid)) { const k = id(r); have.set(k, [...(have.get(k) || []), r]); }
+        for (const raw of rows) {
+          const r = fix(raw), old = have.get(id(r))?.shift(), n = details[d.name];
+          if (!old) { db.insert(table, { ...(table === 'histories' ? { scope: '전체' } : {}), ...r, customer_id: cid, created_at: t, created_by: MOVED, updated_at: t, updated_by: MOVED }); n.inserted++; }
+          else if (old.updated_by !== MOVED) n.kept++;
+          else { db.update(table, old.id, { ...r, customer_id: cid, updated_at: t }); n.updated++; }
+        }
+      }
+    }
+    return { customers: c, receipts: importRows(db, 'receipts', receipts, user), details };
+  });
+}

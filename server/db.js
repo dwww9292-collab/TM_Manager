@@ -60,7 +60,8 @@ export function openDb(dir) {
       if (!cols.length) return;
       q(`UPDATE ${name} SET ${cols.map(c => `${c}=?`).join(',')} WHERE id=?`).run(...cols.map(c => enc(TABLES[name].cols[c], data[c])), id);
     },
-    tx(fn) {
+    tx(fn) { // 이미 묶음 안이면 바깥 묶음에 합칩니다.
+      if (db.isTransaction) return fn();
       db.exec('BEGIN IMMEDIATE');
       try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; }
     },

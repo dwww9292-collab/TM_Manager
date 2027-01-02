@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import { TABLES } from './schema.js';
 import { now, today } from './db.js';
 import { makeAuth, hashPw, checkPw, newToken } from './auth.js';
-import { listCustomers, nextCode, importRows } from './customers.js';
+import { listCustomers, nextCode, importRows, importBundle } from './customers.js';
 
 const PUBLIC = path.join(import.meta.dirname, '..', 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8', '.png': 'image/png' };
@@ -229,6 +229,7 @@ export function makeApp(db) {
   on('DELETE', '/api/files/:id', c => { const f = db.one('SELECT * FROM files WHERE id=?', c.p.id); if (f) { db.audit(c.user.name, 'delete', 'files', f.id, f); db.run('DELETE FROM files WHERE id=?', f.id); } return { ok: true }; });
 
   // ── 시스템관리 ───────────────────────────────────────
+  on('POST', '/api/import/bundle', c => { const r = importBundle(db, c.body, c.user); broadcast('receipts', {}); return r; }, admin);
   on('POST', '/api/import/:kind', c => { need(['customers', 'receipts', 'contacts'].includes(c.p.kind), '알 수 없는 종류입니다.'); need(Array.isArray(c.body.rows), '불러올 자료가 없습니다.'); const r = importRows(db, c.p.kind, c.body.rows, c.user); broadcast('receipts', {}); return r; }, admin);
   on('POST', '/api/users', c => {
     const b = c.body; need(b.login_id && b.name, '아이디와 이름을 입력하세요.'); const data = pick(b, ['login_id', 'name', 'dept', 'code', 'phone', 'ext', 'mobile', 'fax', 'email', 'role', 'active']);
