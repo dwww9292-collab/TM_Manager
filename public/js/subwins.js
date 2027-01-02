@@ -37,7 +37,15 @@ export function findZip() { // 카카오 우편번호 서비스 (별도 프레�
 }
 
 // ── 첨부파일 ───────────────────────────────────────────
-export const upload = async (type, id, files) => { for (const f of files) await api('POST', `/files?owner_type=${type}&owner_id=${id}&name=${encodeURIComponent(f.name)}`, f, true); };
+export const upload = async (type, id, files) => { // 파일은 보관함으로 바로 올리고, 다 올라간 다음 등록합니다
+  for (const f of files) {
+    if (!f.size) { await alertBox(`빈 파일은 첨부할 수 없습니다: ${f.name}`); continue; }
+    const { key, url } = await api('POST', '/files/begin', { owner_type: type, owner_id: id, name: f.name, size: f.size });
+    let r; try { r = await fetch(url, { method: 'PUT', body: f, credentials: url.startsWith('/') ? 'same-origin' : 'omit', headers: { 'Content-Type': 'application/octet-stream' } }); } catch { /* 아래에서 안내 */ }
+    if (!r?.ok) throw Object.assign(new Error(`파일을 올리지 못했습니다: ${f.name}${r ? ` (${r.status})` : ''}`), { status: r?.status || 1 });
+    await api('POST', '/files', { owner_type: type, owner_id: id, name: f.name, key });
+  }
+};
 export const fileList = (type, id) => api('GET', `/files?owner_type=${type}&owner_id=${id}`);
 export const download = id => { h('a', { href: '/api/files/' + id, download: '' }).click(); };
 export function filesWin(type, id, name) {

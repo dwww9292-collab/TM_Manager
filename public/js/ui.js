@@ -71,7 +71,9 @@ export function drag(el, start) {
 addEventListener('keydown', e => {
   const w = topWin(); if (!w || e.isComposing) return;
   const k = (e.ctrlKey ? 'ctrl+' : '') + (e.altKey ? 'alt+' : '') + (e.code.startsWith('Key') ? e.code.slice(3).toLowerCase() : e.key);
-  if (w.keys[k]) { e.preventDefault(); e.stopImmediatePropagation(); w.keys[k](); } else if (e.key === 'Escape' && !closePop() && !e.target.closest?.('.ed')) { e.preventDefault(); w.close(); }
+  if (w.keys[k]) { e.preventDefault(); e.stopImmediatePropagation(); w.keys[k](); } else if (/^alt\+[a-z]$/.test(k) && !e.ctrlKey) { // 단추에 밑줄 친 글자가 있으면 그 단추를 누른 것과 같게
+    const b = [...w.el.querySelectorAll('.tb')].find(b => b.offsetParent && !b.disabled && b.querySelector('u')?.textContent.toLowerCase() === k.slice(4)); if (b) { e.preventDefault(); e.stopImmediatePropagation(); b.click(); }
+  } else if (e.key === 'Escape' && !closePop() && !e.target.closest?.('.ed')) { e.preventDefault(); w.close(); }
 }, true);
 
 export function msgBox(text, { title = '알림', buttons = ['확인'], input, w = 400 } = {}) {

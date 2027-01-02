@@ -7,7 +7,9 @@ const audit = t('created_at created_by updated_at updated_by');
 
 export const TABLES = {
   users: { cols: { ...t('login_id name dept code phone ext mobile fax email role pw_hash memo'), ...n('active') } },
-  sessions: { cols: { ...t('token_hash created_at last_at'), ...n('user_id') } },
+  sessions: { cols: { ...t('token_hash created_at'), ...n('user_id') } },
+  throttle: { cols: { ...t('name at'), ...n('n') } }, // 로그인 실패 횟수
+  events: { cols: { ...t('at type data') } }, // 실시간 알림 (한 시간 뒤 지움)
   settings: { key: 'key', cols: t('key value') },
   codes: { cols: { ...t('grp code name parent'), ...n('sort') } },
 
@@ -75,6 +77,7 @@ export const INDEXES = [
   'CREATE INDEX IF NOT EXISTS ix_files ON files(owner_type, owner_id)',
   'CREATE UNIQUE INDEX IF NOT EXISTS ux_codes ON codes(grp, parent, name)',
   'CREATE UNIQUE INDEX IF NOT EXISTS ux_sessions ON sessions(token_hash)',
+  'CREATE UNIQUE INDEX IF NOT EXISTS ux_throttle ON throttle(name)',
   ...['contacts', 'product_bases', 'product_orders', 'maintenances', 'visits', 'quotes', 'histories']
     .map(x => `CREATE INDEX IF NOT EXISTS ix_${x}_cust ON ${x}(customer_id)`),
 ];

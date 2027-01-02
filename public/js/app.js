@@ -13,8 +13,9 @@ async function login(state) {
   const er = h('div.er'); const f = (k, t, o = {}) => h('div.r', {}, h('label', {}, t), h('input', { name: k, type: o.pw ? 'password' : 'text', autocomplete: o.ac || 'off', placeholder: o.ph || '', required: !!o.req, value: o.v || '' }));
   const box = h('div', { id: 'login' }); const show = (title, ...kids) => { box.replaceChildren(h('form', { onsubmit: submit }, h('h1', {}, title), ...kids)); box.querySelector('input:not([value])')?.focus(); };
   async function submit(e) { e.preventDefault(); er.textContent = ''; const d = Object.fromEntries(new FormData(e.target)); try { if (state.setup) { if (d.password !== d.again) { er.textContent = '비밀번호가 서로 다릅니다.'; return; } await api('POST', '/setup', d); } else { await api('POST', '/login', d); store.set('lastId', d.login_id); } location.reload(); } catch (x) { er.textContent = x.message; } }
-  if (state.setup && !state.local) show('TM 관리 시스템', h('p', {}, '아직 처음 설정을 하지 않았습니다. 서버로 쓰는 PC에서 http://localhost 로 접속해 관리자 계정을 먼저 만들어 주세요.'));
-  else if (state.setup) show('처음 설정', h('p', {}, '관리자 계정을 만듭니다. 사원 계정은 로그인한 뒤 [시스템관리 > 사용자관리]에서 추가하세요.'), f('companyName', '회사명', { req: 1 }), f('name', '이름', { req: 1 }), f('dept', '부서명'), f('phone', '내 070 번호', { ph: '070-0000-0000' }), f('login_id', '아이디', { req: 1, ac: 'username' }), f('password', '비밀번호', { pw: 1, req: 1, ac: 'new-password', ph: '8자 이상' }), f('again', '비밀번호 확인', { pw: 1, req: 1, ac: 'new-password' }), h('p.er', {}, er), h('button', {}, '시작하기'));
+  const ready = !state.checks || state.checks.every(k => k.ok);
+  if (state.setup && !state.local && !state.hosted) show('TM 관리 시스템', h('p', {}, '아직 처음 설정을 하지 않았습니다. 서버로 쓰는 PC에서 http://localhost 로 접속해 관리자 계정을 먼저 만들어 주세요.'));
+  else if (state.setup) show('처음 설정', state.checks ? h('div.chk', {}, state.checks.map(k => h('div' + (k.ok ? '' : '.no'), {}, h('b', {}, k.name), h('span', {}, k.msg)))) : null, h('p', {}, ready ? '관리자 계정을 만듭니다. 사원 계정은 로그인한 뒤 [시스템관리 > 사용자관리]에서 추가하세요.' : '위의 빨간 항목을 먼저 고친 다음 이 화면을 새로 고치세요.'), ...(!ready ? [] : [state.hosted && f('code', '설치 코드', { pw: 1, req: 1, ph: 'Vercel에 넣은 SETUP_CODE' }), f('companyName', '회사명', { req: 1 }), f('name', '이름', { req: 1 }), f('dept', '부서명'), f('phone', '내 070 번호', { ph: '070-0000-0000' }), f('login_id', '아이디', { req: 1, ac: 'username' }), f('password', '비밀번호', { pw: 1, req: 1, ac: 'new-password', ph: '영문·숫자 섞어 10자 이상' }), f('again', '비밀번호 확인', { pw: 1, req: 1, ac: 'new-password' }), h('p.er', {}, er), h('button', {}, '시작하기')]));
   else { show(`TM 관리 시스템${state.companyName ? ' - ' + state.companyName : ''}`, h('p', {}, ' '), f('login_id', '사용자', { req: 1, ac: 'username', v: store.get('lastId', '') }), f('password', '비밀번호', { pw: 1, req: 1, ac: 'current-password' }), h('p.er', {}, er), h('button', {}, 'LOGIN')); const i = box.querySelectorAll('input'); (i[0].value ? i[1] : i[0]).focus(); }
   document.body.append(box);
 }
@@ -63,11 +64,17 @@ function calc() { // 계산기
 // ── 단축키 / 실시간 수신 ────────────────────────────────
 addEventListener('keydown', e => { if (!/^F([2-9]|10)$/.test(e.key) || e.ctrlKey || e.altKey) return; e.preventDefault(); if (topWin()) return; closePop(); document.activeElement?.blur?.(); const k = pages[curPage]?.p.keys?.[e.key]; k && k(); });
 addEventListener('tm-logout', () => { if (!document.getElementById('login') && S.me) { S.me = null; alertBox('로그인 시간이 끝났습니다. 다시 로그인하세요.').then(() => location.reload()); } });
-let es; const ringing = new Set();
-function connect() {
-  es?.close(); es = new EventSource('/api/events'); es.addEventListener('receipts', () => dispatchEvent(new Event('tm-receipts')));
-  es.addEventListener('ring', guard(async e => { const r = JSON.parse(e.data), pg = pages.cust?.p; if (!pg || pg.noPop() || (r.user && r.user !== S.me.name) || ringing.has(r.id)) return; ringing.add(r.id); if (pg.voice() && 'speechSynthesis' in window) { const s = new SpeechSynthesisUtterance(`${r.customer_name}에서 전화가 왔습니다.`); s.lang = 'ko-KR'; speechSynthesis.speak(s); } const w = await openReceipt(r.id); w.wait.then(() => ringing.delete(r.id)); }));
+const ringing = new Set(), seen = new Set(); let timer, since = null, base = 0, busy = false;
+const ring = guard(async r => { const pg = pages.cust?.p; if (!pg || pg.noPop() || (r.user && r.user !== S.me.name) || ringing.has(r.id)) return; ringing.add(r.id); if (pg.voice() && 'speechSynthesis' in window) { const s = new SpeechSynthesisUtterance(`${r.customer_name}에서 전화가 왔습니다.`); s.lang = 'ko-KR'; speechSynthesis.speak(s); } const w = await openReceipt(r.id); w.wait.then(() => ringing.delete(r.id)); });
+async function poll() { // 다른 사람이 접수를 바꿨는지, 전화가 왔는지 확인. 전화 연동을 쓰는 중이면 더 자주 봅니다.
+  clearTimeout(timer); if (busy || !S.me) return; busy = true;
+  try {
+    const r = await api('GET', '/poll' + (since === null ? '' : '?since=' + since)); if (since === null) base = r.last; since = r.last;
+    const fresh = r.events.filter(e => e.id > base && !seen.has(e.id)); fresh.forEach(e => seen.add(e.id)); if (seen.size > 2000) { base = Math.max(base, since - 100); for (const i of seen) if (i <= base) seen.delete(i); }
+    if (fresh.some(e => e.type === 'receipts')) dispatchEvent(new Event('tm-receipts')); fresh.filter(e => e.type === 'ring').forEach(e => ring(e.data));
+  } catch { /* 다음 번에 다시 */ } finally { busy = false; timer = setTimeout(poll, document.hidden ? 30e3 : Date.now() - S.cti < 864e5 ? 3e3 : 10e3); }
 }
+const connect = () => poll(); document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 addEventListener('tm-reconnect', () => { connect(); dispatchEvent(new Event('tm-receipts')); toast('다시 접속했습니다.'); });
 
-(async () => { try { const st = await api('GET', '/state'); if (!st.user) return await login(st); await loadBoot(); frame(); connect(); } catch (e) { app.textContent = '서버에 연결할 수 없습니다. 서버 PC의 프로그램이 켜져 있는지 확인하세요. (' + e.message + ')'; console.error(e); } })();
+(async () => { try { const st = await api('GET', '/state'); if (!st.user) return await login(st); await loadBoot(); frame(); connect(); } catch (e) { app.replaceChildren(h('div.fatal', {}, h('b', {}, 'TM 관리 시스템을 열 수 없습니다.'), h('p', {}, e.status ? e.message : '서버에 연결할 수 없습니다. 인터넷 연결을 확인하고 새로 고치세요.'))); console.error(e); } })();

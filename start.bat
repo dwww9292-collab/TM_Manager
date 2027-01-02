@@ -17,7 +17,16 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+if not exist node_modules (
+  echo 처음 한 번 필요한 파일을 내려받습니다. 잠시 기다려 주세요.
+  call npm install --omit=dev --no-audit --no-fund
+  if errorlevel 1 (
+    echo 내려받지 못했습니다. 인터넷 연결을 확인하세요.
+    pause
+    exit /b 1
+  )
+)
 if not defined PORT set PORT=8080
 start "" http://localhost:%PORT%
-node --disable-warning=ExperimentalWarning server/index.js
+node server/index.js
 pause
